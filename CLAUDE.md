@@ -29,7 +29,7 @@ Options are registered in `main()` under both a short and a long name via stdlib
 
 Timestamps without timezone info (EXIF without OffsetTime, DOS zip times, PDF dates without an offset) must use the package-level `naiveLoc` (local time, or UTC with `--utc`), not `time.Local` directly.
 
-Handler files: `exif.go` (JPEG/EXIF, shared with PNG's `eXIf` chunk), `png.go`, `pdf.go` + `pdfinfo.go` (structured xref/Info-dict lookup, with a raw-text scan fallback), `zip.go` (plain ZIP and OOXML), `archive.go` (gzip/bzip2/tar, including newest entry in compressed tars), `rpm.go`, `mp4.go`.
+Handler files: `exif.go` (JPEG/EXIF, shared with PNG's `eXIf` chunk), `png.go`, `pdf.go` + `pdfinfo.go` + `pdfcrypt.go` (structured xref/Info-dict lookup, with a raw-text scan fallback; pdfcrypt decrypts empty-user-password files), `zip.go` (plain ZIP and OOXML), `archive.go` (gzip/bzip2/tar, including newest entry in compressed tars), `rpm.go`, `mp4.go`.
 
 To add a format: add a magic-byte case to `detect()`, write a handler, register it in `handlers`, add an entry to the `formats` table in `formats.go` (for `--formats`; a test enforces it matches `handlers`), add a test.
 

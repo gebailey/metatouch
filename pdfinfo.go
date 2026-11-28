@@ -2,8 +2,9 @@ package main
 
 // Structured lookup of the PDF Info dictionary: follows startxref through
 // classic xref tables and xref streams, and reads the Info object from either
-// the file body or a compressed object stream. Encrypted files and filters
-// other than FlateDecode are not supported (callers fall back to a raw scan).
+// the file body or a compressed object stream. Encrypted files are supported
+// when the user password is empty (see pdfcrypt.go); filters other than
+// FlateDecode are not supported (callers fall back to a raw scan).
 
 import (
 	"bufio"
@@ -253,30 +254,31 @@ func pdfReadAt(f *os.File, off, n int64) []byte {
 
 // pdfObjAt parses the indirect object at off, returning its number, its
 // dictionary and (if it has one) the raw stream data.
-func pdfObjAt(f *os.File, off int64) (int, pdfDict, []byte, error) {
+func pdfObjAt(f *os.File, off int64) (int, int, pdfDict, []byte, error) {
 	chunk := pdfReadAt(f, off, 1<<16)
 	q := &pdfParser{b: chunk}
 	q.skip()
 	num, err := strconv.Atoi(q.token())
 	if err != nil {
-		return 0, nil, nil, errPDF
+		return 0, 0, nil, nil, errPDF
 	}
 	q.skip()
-	if _, err := strconv.Atoi(q.token()); err != nil {
-		return 0, nil, nil, errPDF
+	gen, err := strconv.Atoi(q.token())
+	if err != nil {
+		return 0, 0, nil, nil, errPDF
 	}
 	q.skip()
 	if q.token() != "obj" {
-		return 0, nil, nil, errPDF
+		return 0, 0, nil, nil, errPDF
 	}
 	v, err := q.value(0)
 	d, ok := v.(pdfDict)
 	if err != nil || !ok {
-		return 0, nil, nil, errPDF
+		return 0, 0, nil, nil, errPDF
 	}
 	q.skip()
 	if !bytes.HasPrefix(chunk[q.p:], []byte("stream")) {
-		return num, d, nil, nil
+		return num, gen, d, nil, nil
 	}
 	q.p += 6
 	if bytes.HasPrefix(chunk[q.p:], []byte("\r\n")) {
@@ -288,17 +290,17 @@ func pdfObjAt(f *os.File, off int64) (int, pdfDict, []byte, error) {
 	if l, ok := d["Length"].(int); ok && l >= 0 && l <= pdfMaxStream {
 		data := pdfReadAt(f, start, int64(l))
 		if len(data) != l {
-			return 0, nil, nil, errPDF
+			return 0, 0, nil, nil, errPDF
 		}
-		return num, d, data, nil
+		return num, gen, d, data, nil
 	}
 	// Indirect or bogus /Length: look for the terminator instead.
 	buf := pdfReadAt(f, start, 8<<20)
 	i := bytes.Index(buf, []byte("endstream"))
 	if i < 0 {
-		return 0, nil, nil, errPDF
+		return 0, 0, nil, nil, errPDF
 	}
-	return num, d, bytes.TrimRight(buf[:i], "\r\n"), nil
+	return num, gen, d, bytes.TrimRight(buf[:i], "\r\n"), nil
 }
 
 func pdfInts(v any) []int {
@@ -494,7 +496,7 @@ func pdfSection(f *os.File, size, off int64, want int) (pdfSect, error) {
 		return s, nil
 	}
 
-	_, d, raw, err := pdfObjAt(f, off)
+	_, _, d, raw, err := pdfObjAt(f, off)
 	if err != nil {
 		return s, err
 	}
@@ -556,7 +558,7 @@ func pdfSection(f *os.File, size, off int64, want int) (pdfSect, error) {
 
 // pdfWalk follows the xref chain from start, newest section first. It returns
 // the first /Info reference seen and, if want >= 0, the newest entry for it.
-func pdfWalk(f *os.File, size, start int64, want int) (info *pdfRef, enc bool, ent pdfXEnt, found bool, err error) {
+func pdfWalk(f *os.File, size, start int64, want int) (info *pdfRef, enc pdfDict, ent pdfXEnt, found bool, err error) {
 	queue := []int64{start}
 	seen := map[int64]bool{}
 	for len(queue) > 0 && len(seen) < 1000 {
@@ -571,7 +573,7 @@ func pdfWalk(f *os.File, size, start int64, want int) (info *pdfRef, enc bool, e
 			if found {
 				break
 			}
-			return nil, false, ent, false, e
+			return nil, nil, ent, false, e
 		}
 		if !found && s.found {
 			ent, found = s.ent, true
@@ -581,8 +583,8 @@ func pdfWalk(f *os.File, size, start int64, want int) (info *pdfRef, enc bool, e
 				info = &r
 			}
 		}
-		if s.trailer["Encrypt"] != nil {
-			enc = true
+		if enc == nil && s.trailer["Encrypt"] != nil {
+			enc = s.trailer
 		}
 		if (want < 0 && info != nil) || (want >= 0 && found) {
 			break
@@ -595,6 +597,31 @@ func pdfWalk(f *os.File, size, start int64, want int) (info *pdfRef, enc bool, e
 		}
 	}
 	return info, enc, ent, found, nil
+}
+
+// pdfCryptFor builds the decryptor from the trailer's /Encrypt (inline or
+// indirect) and /ID.
+func pdfCryptFor(f *os.File, size, start int64, tr pdfDict) (*pdfCrypt, error) {
+	var id []byte
+	if a, _ := tr["ID"].([]any); len(a) > 0 {
+		s, _ := a[0].(pdfStr)
+		id = s
+	}
+	switch e := tr["Encrypt"].(type) {
+	case pdfDict:
+		return newPdfCrypt(e, id)
+	case pdfRef:
+		_, _, ent, found, err := pdfWalk(f, size, start, e.num)
+		if err != nil || !found || ent.typ != 1 {
+			return nil, errPDF
+		}
+		num, _, d, _, err := pdfObjAt(f, ent.a)
+		if err != nil || num != e.num {
+			return nil, errPDF
+		}
+		return newPdfCrypt(d, id)
+	}
+	return nil, errPDF
 }
 
 func pdfInfoDict(f *os.File, size int64) (pdfDict, error) {
@@ -611,18 +638,34 @@ func pdfInfoDict(f *os.File, size int64) (pdfDict, error) {
 		return nil, errPDF
 	}
 	info, enc, _, _, err := pdfWalk(f, size, start, -1)
-	if err != nil || enc || info == nil {
+	if err != nil || info == nil {
 		return nil, errPDF
 	}
-	_, enc, ent, found, err := pdfWalk(f, size, start, info.num)
-	if err != nil || enc || !found {
+	_, _, ent, found, err := pdfWalk(f, size, start, info.num)
+	if err != nil || !found {
 		return nil, errPDF
+	}
+	var cr *pdfCrypt
+	if enc != nil {
+		if cr, err = pdfCryptFor(f, size, start, enc); err != nil {
+			return nil, err
+		}
 	}
 	switch ent.typ {
 	case 1:
-		num, d, _, err := pdfObjAt(f, ent.a)
+		num, gen, d, _, err := pdfObjAt(f, ent.a)
 		if err != nil || num != info.num {
 			return nil, errPDF
+		}
+		if cr != nil {
+			// Strings in a directly stored object are encrypted individually.
+			for k, v := range d {
+				if s, ok := v.(pdfStr); ok {
+					if d[k] = pdfStr(cr.decrypt(s, num, gen, true)); d[k] == nil {
+						delete(d, k)
+					}
+				}
+			}
 		}
 		return d, nil
 	case 2:
@@ -630,9 +673,15 @@ func pdfInfoDict(f *os.File, size int64) (pdfDict, error) {
 		if err != nil || !sfound || sent.typ != 1 {
 			return nil, errPDF
 		}
-		snum, sd, raw, err := pdfObjAt(f, sent.a)
+		snum, sgen, sd, raw, err := pdfObjAt(f, sent.a)
 		if err != nil || snum != int(ent.a) {
 			return nil, errPDF
+		}
+		if cr != nil {
+			// The object stream is encrypted as a whole; strings inside are not.
+			if raw = cr.decrypt(raw, snum, sgen, false); raw == nil {
+				return nil, errPDF
+			}
 		}
 		data, err := pdfDecode(sd, raw)
 		if err != nil {

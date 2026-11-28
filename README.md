@@ -43,7 +43,7 @@ cause a failure.
 |------|-------------|-------------------------------|
 | **JPEG** | `FF D8 FF` | EXIF `DateTimeOriginal`, `DateTimeDigitized`, `DateTime`. Honors `OffsetTime*` tags when present, otherwise local time (or UTC with `--utc`). Zeroed/blank dates are ignored. |
 | **PNG** | PNG signature | `tIME` chunk (UTC), else `eXIf` chunk (same rules as JPEG) |
-| **PDF** | `%PDF-` in first 1 KiB | Info dictionary `/ModDate`, else `/CreationDate`, found by following `startxref` (xref tables and xref streams, including Info dicts in compressed object streams). If that fails, falls back to a raw text scan where the last occurrence wins (incremental updates). Missing timezone is treated as local time. |
+| **PDF** | `%PDF-` in first 1 KiB | Info dictionary `/ModDate`, else `/CreationDate`, found by following `startxref` (xref tables and xref streams, including Info dicts in compressed object streams; encrypted files are read when the user password is empty). If that fails, falls back to a raw text scan where the last occurrence wins (incremental updates). Missing timezone is treated as local time. |
 | **ZIP** | `PK` signature | Newest entry time, same as `zip -o`. DOS-only entry times are interpreted as local time. |
 | **OOXML** (`.docx` `.xlsx` `.pptx`) | ZIP containing `docProps/core.xml` | `dcterms:modified`, falling back to the ZIP rule above |
 | **RPM** | lead magic `ED AB EE DB` | Main header `BUILDTIME` (what `rpm -q --qf '%{BUILDTIME}'` reports). Signatures and digests are not verified. |
@@ -61,8 +61,8 @@ Notes:
 - Compressed tar archives are read by decompressing the stream up to a 4 GiB
   cap (only when the gzip MTIME is unset). `.xz` and `.zst` are not supported.
 - Tar entry times include directory entries, like the ZIP rule.
-- PDF: encrypted files, filters other than FlateDecode, and files that only
-  have XMP metadata are not handled by the structured lookup. The raw-text
+- PDF: encrypted files that need a password, filters other than FlateDecode,
+  and files that only have XMP metadata are not handled by the structured lookup. The raw-text
   fallback searches only the first and last 1 MiB of the file.
 - EXIF: only JPEG and PNG containers. TIFF, HEIC, WebP and RAW are not yet supported.
 - EXIF dates without `OffsetTime` have no timezone, so local time is assumed.
