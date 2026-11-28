@@ -40,29 +40,66 @@ func entryTime(zf *zip.File) (time.Time, bool) {
 	return time.Date(m.Year(), m.Month(), m.Day(), m.Hour(), m.Minute(), m.Second(), 0, naiveLoc), true
 }
 
-// zipDate uses the OOXML modified date for docx/xlsx/pptx, and otherwise the
-// newest entry time (like `zip -o`).
+// odfDateRe matches the ODF last-modified date (<dc:date>), which is the
+// modification time; <meta:creation-date> is only used as a fallback.
+var (
+	odfModRe    = regexp.MustCompile(`<dc:date[^>]*>\s*([^<\s]+)\s*</dc:date>`)
+	odfCreateRe = regexp.MustCompile(`<meta:creation-date[^>]*>\s*([^<\s]+)\s*</meta:creation-date>`)
+)
+
+// parseXMLDate parses an xsd:dateTime. ODF writers often omit the zone, in
+// which case naiveLoc applies; fractional seconds are accepted.
+func parseXMLDate(s string) (time.Time, bool) {
+	if t, err := time.Parse(time.RFC3339, s); err == nil {
+		return t, true
+	}
+	if t, err := time.ParseInLocation("2006-01-02T15:04:05", s, naiveLoc); err == nil {
+		return t, true
+	}
+	return time.Time{}, false
+}
+
+func zipMember(zr *zip.Reader, name string) []byte {
+	for _, zf := range zr.File {
+		if zf.Name != name {
+			continue
+		}
+		rc, err := zf.Open()
+		if err != nil {
+			return nil
+		}
+		defer rc.Close()
+		b, _ := io.ReadAll(io.LimitReader(rc, 1<<20))
+		return b
+	}
+	return nil
+}
+
+// zipDate uses the OOXML modified date for docx/xlsx/pptx, the ODF meta.xml
+// date for odt/ods/odp, and otherwise the newest entry time (like `zip -o`).
 func zipDate(f *os.File, size int64) (time.Time, string, error) {
 	zr, err := zip.NewReader(f, size)
 	if err != nil {
 		return time.Time{}, "", err
 	}
-	for _, zf := range zr.File {
-		if zf.Name != "docProps/core.xml" {
-			continue
-		}
-		rc, err := zf.Open()
-		if err != nil {
-			break
-		}
-		b, _ := io.ReadAll(io.LimitReader(rc, 1<<20))
-		rc.Close()
+	if b := zipMember(zr, "docProps/core.xml"); b != nil {
 		if m := ooxmlModRe.FindSubmatch(b); m != nil {
 			if t, err := time.Parse(time.RFC3339, string(m[1])); err == nil {
 				return t, "OOXML dcterms:modified", nil
 			}
 		}
-		break
+	}
+	if b := zipMember(zr, "meta.xml"); b != nil {
+		for _, c := range []struct {
+			re   *regexp.Regexp
+			desc string
+		}{{odfModRe, "ODF dc:date"}, {odfCreateRe, "ODF meta:creation-date"}} {
+			if m := c.re.FindSubmatch(b); m != nil {
+				if t, ok := parseXMLDate(string(m[1])); ok {
+					return t, c.desc, nil
+				}
+			}
+		}
 	}
 	var best time.Time
 	for _, zf := range zr.File {

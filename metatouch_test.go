@@ -158,6 +158,29 @@ func TestOOXML(t *testing.T) {
 	check(t, tmpFile(t, "a.docx", buf.Bytes()), want)
 }
 
+func TestODF(t *testing.T) {
+	for name, meta := range map[string]string{
+		"zoned":    `<dc:date>2020-05-06T07:08:09Z</dc:date>`,
+		"naive":    `<dc:date>2020-05-06T07:08:09</dc:date>`, // naiveLoc is UTC in tests
+		"creation": `<meta:creation-date>2020-05-06T07:08:09Z</meta:creation-date>`,
+		"both":     `<meta:creation-date>2019-01-01T00:00:00Z</meta:creation-date><dc:date>2020-05-06T07:08:09Z</dc:date>`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			var buf bytes.Buffer
+			zw := zip.NewWriter(&buf)
+			// Entry times are 1980, as written by some exporters.
+			for _, n := range []string{"mimetype", "content.xml"} {
+				w, _ := zw.CreateHeader(&zip.FileHeader{Name: n, Modified: time.Date(1980, 1, 1, 0, 0, 0, 0, time.UTC)})
+				w.Write([]byte("x"))
+			}
+			w, _ := zw.CreateHeader(&zip.FileHeader{Name: "meta.xml", Modified: time.Date(1980, 1, 1, 0, 0, 0, 0, time.UTC)})
+			w.Write([]byte(`<office:document-meta><office:meta>` + meta + `</office:meta></office:document-meta>`))
+			zw.Close()
+			check(t, tmpFile(t, "a.ods", buf.Bytes()), want)
+		})
+	}
+}
+
 func TestProcessSetsMtime(t *testing.T) {
 	p := tmpFile(t, "a.pdf", []byte("%PDF-1.4\n<</ModDate(D:20200506070809Z)>>"))
 	if _, changed, err := process(p, &options{dryRun: true}); err != nil || !changed {

@@ -46,6 +46,7 @@ cause a failure.
 | **PDF** | `%PDF-` in first 1 KiB | Info dictionary `/ModDate`, else `/CreationDate`, found by following `startxref` (xref tables and xref streams, including Info dicts in compressed object streams; encrypted files are read when the user password is empty). If that fails, falls back to a raw text scan where the last occurrence wins (incremental updates). Missing timezone is treated as local time. |
 | **ZIP** | `PK` signature | Newest entry time, same as `zip -o`. DOS-only entry times are interpreted as local time. |
 | **OOXML** (`.docx` `.xlsx` `.pptx`) | ZIP containing `docProps/core.xml` | `dcterms:modified`, falling back to the ZIP rule above |
+| **ODF** (`.odt` `.ods` `.odp`) | ZIP containing `meta.xml` | `dc:date` (last modified), else `meta:creation-date`, falling back to the ZIP rule above. A date without a zone is treated as local time. |
 | **RPM** | lead magic `ED AB EE DB` | Main header `BUILDTIME` (what `rpm -q --qf '%{BUILDTIME}'` reports). Signatures and digests are not verified. |
 | **MP4 / MOV** | `ftyp`/`moov`/... box at offset 4 | `mvhd` modification time, else creation time |
 | **gzip** (`.gz`, `.tar.gz`) | `1F 8B` | Header `MTIME` (UTC) if non-zero. If it is 0 and the payload is a tar archive, the newest tar entry. |
@@ -53,7 +54,7 @@ cause a failure.
 | **tar** | `ustar` at offset 257 | Newest entry mtime (zero mtimes ignored). |
 
 Notes:
-- `.jar`, `.apk`, `.odt` and other zip-based formats work via the plain ZIP rule.
+- `.jar`, `.apk` and other zip-based formats work via the plain ZIP rule.
 - Files that lack the relevant metadata are left alone.
 
 ## Known limitations

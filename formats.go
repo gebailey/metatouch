@@ -18,7 +18,7 @@ var formats = []formatInfo{
 	{"jpeg", "JPEG", "EXIF DateTimeOriginal/Digitized/DateTime"},
 	{"png", "PNG", "tIME chunk, else eXIf chunk"},
 	{"pdf", "PDF", "Info /ModDate, else /CreationDate"},
-	{"zip", "ZIP, OOXML, jar, apk, odt", "newest entry; OOXML dcterms:modified"},
+	{"zip", "ZIP, OOXML, ODF, jar, apk", "newest entry; OOXML dcterms:modified; ODF dc:date"},
 	{"rpm", "RPM", "header BUILDTIME"},
 	{"mp4", "MP4 / MOV", "mvhd modification/creation time"},
 	{"gzip", "gzip, tar.gz", "header MTIME, else newest tar entry"},
