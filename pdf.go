@@ -51,7 +51,7 @@ func parsePDFDate(digits, tz string) (time.Time, bool) {
 		loc = time.FixedZone("", secs)
 	}
 	t := time.Date(v(0, 4), time.Month(v(4, 6)), v(6, 8), v(8, 10), v(10, 12), v(12, 14), 0, loc)
-	// reject out-of-range fields that time.Date would silently normalise
+	// reject out-of-range fields that time.Date would silently normalize
 	if int(t.Month()) != v(4, 6) || t.Day() != v(6, 8) {
 		return time.Time{}, false
 	}
@@ -61,7 +61,7 @@ func parsePDFDate(digits, tz string) (time.Time, bool) {
 // pdfDate first follows the xref chain to the Info dictionary (which may live
 // in a compressed object stream). If that fails, it falls back to looking for
 // /ModDate (then /CreationDate) in plain text near the end, then the start, of
-// the file. The last occurrence wins so incremental updates are honoured.
+// the file. The last occurrence wins so incremental updates are honored.
 func pdfDate(f *os.File, size int64) (time.Time, string, error) {
 	if t, src, ok := pdfInfoDate(f, size); ok {
 		return t, src, nil

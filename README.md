@@ -16,27 +16,30 @@ Or build from a checkout: `go build -o metatouch .`
 ## Usage
 
 ```
-metatouch [-n] [-v] [-r] [-utc] file|dir ...
+metatouch [options] file|dir ...
 ```
 
-| Flag   | Meaning |
+| Option | Meaning |
 |--------|---------|
-| `-n`   | Dry run: print what would change, modify nothing |
-| `-v`   | Also report unchanged files and files skipped (unsupported type / no date) |
-| `-r`   | Recurse into directories |
-| `-utc` | Treat timestamps with no timezone info as UTC instead of local time |
+| `-n`, `--dry-run` | Print what would change, modify nothing |
+| `-v`, `--verbose` | Also report unchanged files and files skipped (unsupported type / no date) |
+| `-r`, `--recursive` | Recurse into directories |
+| `-u`, `--utc` | Treat timestamps with no timezone info as UTC instead of local time |
+| `-V`, `--version` | Print the version and exit |
+| `--formats` | List supported file formats and exit |
+| `-h`, `--help` | Show usage |
 
 Files are identified by their contents (magic bytes), not their extension.
 Only the modification time is changed; the access time is left alone.
 Exit status is 1 if any file could not be read or updated. Unsupported files
-and files without a usable date are skipped silently (see `-v`) and do not
+and files without a usable date are skipped silently (see `--verbose`) and do not
 cause a failure.
 
 ## Supported file types (initial version)
 
 | Type | Detected by | Date used (in priority order) |
 |------|-------------|-------------------------------|
-| **JPEG** | `FF D8 FF` | EXIF `DateTimeOriginal`, `DateTimeDigitized`, `DateTime`. Honours `OffsetTime*` tags when present, otherwise local time (or UTC with `-utc`). Zeroed/blank dates are ignored. |
+| **JPEG** | `FF D8 FF` | EXIF `DateTimeOriginal`, `DateTimeDigitized`, `DateTime`. Honors `OffsetTime*` tags when present, otherwise local time (or UTC with `--utc`). Zeroed/blank dates are ignored. |
 | **PNG** | PNG signature | `tIME` chunk (UTC), else `eXIf` chunk (same rules as JPEG) |
 | **PDF** | `%PDF-` in first 1 KiB | Info dictionary `/ModDate`, else `/CreationDate`, found by following `startxref` (xref tables and xref streams, including Info dicts in compressed object streams). If that fails, falls back to a raw text scan where the last occurrence wins (incremental updates). Missing timezone is treated as local time. |
 | **ZIP** | `PK` signature | Newest entry time, same as `zip -o`. DOS-only entry times are interpreted as local time. |
@@ -61,7 +64,7 @@ Notes:
   fallback searches only the first and last 1 MiB of the file.
 - EXIF: only JPEG and PNG containers. TIFF, HEIC, WebP and RAW are not yet supported.
 - EXIF dates without `OffsetTime` have no timezone, so local time is assumed.
-  Use `-utc` to change that.
+  Use `--utc` to change that.
 - MP4/MOV `mvhd` values that look like Unix-epoch rather than 1904-epoch are skipped.
 
 ## Build and test
@@ -80,5 +83,5 @@ GOOS=darwin GOARCH=arm64 go build -o metatouch-darwin-arm64 .
 ```
 metatouch -n -r ~/Pictures        # preview
 metatouch -r ~/Pictures ~/Documents
-metatouch -utc report.pdf backup.zip
+metatouch --utc report.pdf backup.zip
 ```

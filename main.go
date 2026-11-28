@@ -120,16 +120,43 @@ func process(path string, o *options) (msg string, changed bool, err error) {
 
 func main() {
 	var o options
-	var utc bool
-	flag.BoolVar(&o.dryRun, "n", false, "dry run: show what would change, modify nothing")
-	flag.BoolVar(&o.verbose, "v", false, "also report unchanged and skipped files")
-	flag.BoolVar(&o.recurse, "r", false, "recurse into directories")
-	flag.BoolVar(&utc, "utc", false, "treat timestamps without timezone info as UTC instead of local time")
+	var utc, showVersion, showFormats bool
+	// Each option has a short and a long name bound to the same variable.
+	// (The flag package also accepts -long and --short; that is harmless.)
+	boolOpt := func(p *bool, short, long, usage string) {
+		flag.BoolVar(p, short, false, usage)
+		flag.BoolVar(p, long, false, usage)
+	}
+	boolOpt(&o.dryRun, "n", "dry-run", "")
+	boolOpt(&o.verbose, "v", "verbose", "")
+	boolOpt(&o.recurse, "r", "recursive", "")
+	boolOpt(&utc, "u", "utc", "")
+	boolOpt(&showVersion, "V", "version", "")
+	flag.BoolVar(&showFormats, "formats", false, "")
 	flag.Usage = func() {
-		fmt.Fprintf(os.Stderr, "usage: metatouch [-n] [-v] [-r] [-utc] file|dir ...\n")
-		flag.PrintDefaults()
+		fmt.Fprint(os.Stderr, `usage: metatouch [options] file|dir ...
+
+Set each file's modification time from a date stored inside the file.
+
+options:
+  -n, --dry-run    show what would change, modify nothing
+  -v, --verbose    also report unchanged and skipped files
+  -r, --recursive  recurse into directories
+  -u, --utc        treat timestamps without timezone info as UTC, not local time
+  -V, --version    print version and exit
+      --formats    list supported file formats and exit
+  -h, --help       show this help
+`)
 	}
 	flag.Parse()
+	if showVersion {
+		fmt.Println("metatouch", versionString())
+		return
+	}
+	if showFormats {
+		printFormats(os.Stdout)
+		return
+	}
 	if flag.NArg() == 0 {
 		flag.Usage()
 		os.Exit(2)
@@ -166,7 +193,7 @@ func main() {
 			continue
 		}
 		if !o.recurse {
-			fmt.Fprintf(os.Stderr, "%s: is a directory (use -r)\n", arg)
+			fmt.Fprintf(os.Stderr, "%s: is a directory (use --recursive)\n", arg)
 			failed = true
 			continue
 		}

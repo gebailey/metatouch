@@ -1,0 +1,41 @@
+package main
+
+import (
+	"fmt"
+	"io"
+	"sort"
+	"strings"
+	"text/tabwriter"
+)
+
+// formatInfo describes a supported file type for --formats.
+// kind must match a key in handlers (enforced by TestFormatsMatchHandlers).
+type formatInfo struct {
+	kind, name, date string
+}
+
+var formats = []formatInfo{
+	{"jpeg", "JPEG", "EXIF DateTimeOriginal/Digitized/DateTime"},
+	{"png", "PNG", "tIME chunk, else eXIf chunk"},
+	{"pdf", "PDF", "Info /ModDate, else /CreationDate"},
+	{"zip", "ZIP, OOXML, jar, apk, odt", "newest entry; OOXML dcterms:modified"},
+	{"rpm", "RPM", "header BUILDTIME"},
+	{"mp4", "MP4 / MOV", "mvhd modification/creation time"},
+	{"gzip", "gzip, tar.gz", "header MTIME, else newest tar entry"},
+	{"bzip2", "tar.bz2", "newest tar entry"},
+	{"tar", "tar", "newest entry"},
+}
+
+// printFormats lists the supported formats sorted by name, ignoring case.
+func printFormats(w io.Writer) {
+	sorted := append([]formatInfo(nil), formats...)
+	sort.Slice(sorted, func(i, j int) bool {
+		return strings.ToLower(sorted[i].name) < strings.ToLower(sorted[j].name)
+	})
+	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(tw, "FORMAT\tDATE USED")
+	for _, f := range sorted {
+		fmt.Fprintf(tw, "%s\t%s\n", f.name, f.date)
+	}
+	tw.Flush()
+}
