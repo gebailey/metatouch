@@ -11,7 +11,9 @@ Pure Go, standard library only, builds to a single static binary.
 go install github.com/gebailey/metatouch@latest
 ```
 
-Or build from a checkout: `go build -o metatouch .`
+Or download a prebuilt binary for Linux, macOS or Windows from the
+[Releases page](https://github.com/gebailey/metatouch/releases) (checksums are in
+`SHA256SUMS`), or build from a checkout: `go build -o metatouch .`
 
 ## Usage
 

@@ -36,3 +36,7 @@ To add a format: add a magic-byte case to `detect()`, write a handler, register 
 ## Tests
 
 Tests build fixture files in memory and write them to temp dirs (`tmpFile` helper in `metatouch_test.go`) rather than using checked-in binaries. `metatouch_test.go` sets `naiveLoc = time.UTC` in `init()` so results don't depend on the machine's timezone. The `check` helper runs detection plus the handler and compares the time.
+
+## Releasing
+
+Versions are semver tags `vX.Y.Z` (pre-1.0: minor bumps may break). Releases are built by GoReleaser (`.goreleaser.yaml`) from `.github/workflows/release.yml` when a `v*` tag is pushed; `ci.yml` runs vet and tests on pushes and PRs. To release: make sure `main` is green and pushed, then `git tag -a vX.Y.Z -m "metatouch X.Y.Z" && git push origin vX.Y.Z`. Never move or delete a pushed tag (the Go module proxy caches it); fix forward with a new patch version.
