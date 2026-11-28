@@ -23,6 +23,7 @@ var formats = []formatInfo{
 	{"mp4", "MP4 / MOV", "mvhd modification/creation time"},
 	{"gzip", "gzip, tar.gz", "header MTIME, else newest tar entry"},
 	{"bzip2", "tar.bz2", "newest tar entry"},
+	{"ole", "DOC, XLS, PPT (OLE2)", "SummaryInformation last saved, else created"},
 	{"tar", "tar", "newest entry"},
 }
 

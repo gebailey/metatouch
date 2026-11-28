@@ -51,6 +51,7 @@ cause a failure.
 | **JPEG** | `FF D8 FF` | EXIF `DateTimeOriginal`, `DateTimeDigitized`, `DateTime`. Honors `OffsetTime*` tags when present, otherwise local time (or UTC with `--utc`). Zeroed/blank dates are ignored. |
 | **MP4 / MOV** | `ftyp`/`moov`/... box at offset 4 | `mvhd` modification time, else creation time |
 | **ODF** (`.odt` `.ods` `.odp`) | ZIP containing `meta.xml` | `dc:date` (last modified), else `meta:creation-date`, falling back to the ZIP rule above. A date without a zone is treated as local time. |
+| **OLE2** (`.doc` `.xls` `.ppt`) | `D0 CF 11 E0 A1 B1 1A E1` | `SummaryInformation` last-saved time, else creation time (UTC). |
 | **OOXML** (`.docx` `.xlsx` `.pptx`) | ZIP containing `docProps/core.xml` | `dcterms:modified`, falling back to the ZIP rule above |
 | **PDF** | `%PDF-` in first 1 KiB | Info dictionary `/ModDate`, else `/CreationDate`, found by following `startxref` (xref tables and xref streams, including Info dicts in compressed object streams; encrypted files are read when the user password is empty). If that fails, falls back to a raw text scan where the last occurrence wins (incremental updates). Missing timezone is treated as local time. |
 | **PNG** | PNG signature | `tIME` chunk (UTC), else `eXIf` chunk (same rules as JPEG) |
