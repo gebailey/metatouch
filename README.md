@@ -15,6 +15,11 @@ Or download a prebuilt binary for Linux, macOS or Windows from the
 [Releases page](https://github.com/gebailey/metatouch/releases) (checksums are in
 `SHA256SUMS`), or build from a checkout: `go build -o metatouch .`
 
+A man page is included in the source as [`metatouch.1`](metatouch.1) (it is not
+part of the prebuilt release archives). To install it by hand:
+`install -Dm644 metatouch.1 /usr/local/share/man/man1/metatouch.1`.
+Packagers should install it to `%{_mandir}/man1/`.
+
 ## Usage
 
 ```
@@ -41,17 +46,17 @@ cause a failure.
 
 | Type | Detected by | Date used (in priority order) |
 |------|-------------|-------------------------------|
-| **JPEG** | `FF D8 FF` | EXIF `DateTimeOriginal`, `DateTimeDigitized`, `DateTime`. Honors `OffsetTime*` tags when present, otherwise local time (or UTC with `--utc`). Zeroed/blank dates are ignored. |
-| **PNG** | PNG signature | `tIME` chunk (UTC), else `eXIf` chunk (same rules as JPEG) |
-| **PDF** | `%PDF-` in first 1 KiB | Info dictionary `/ModDate`, else `/CreationDate`, found by following `startxref` (xref tables and xref streams, including Info dicts in compressed object streams; encrypted files are read when the user password is empty). If that fails, falls back to a raw text scan where the last occurrence wins (incremental updates). Missing timezone is treated as local time. |
-| **ZIP** | `PK` signature | Newest entry time, same as `zip -o`. DOS-only entry times are interpreted as local time. |
-| **OOXML** (`.docx` `.xlsx` `.pptx`) | ZIP containing `docProps/core.xml` | `dcterms:modified`, falling back to the ZIP rule above |
-| **ODF** (`.odt` `.ods` `.odp`) | ZIP containing `meta.xml` | `dc:date` (last modified), else `meta:creation-date`, falling back to the ZIP rule above. A date without a zone is treated as local time. |
-| **RPM** | lead magic `ED AB EE DB` | Main header `BUILDTIME` (what `rpm -q --qf '%{BUILDTIME}'` reports). Signatures and digests are not verified. |
-| **MP4 / MOV** | `ftyp`/`moov`/... box at offset 4 | `mvhd` modification time, else creation time |
-| **gzip** (`.gz`, `.tar.gz`) | `1F 8B` | Header `MTIME` (UTC) if non-zero. If it is 0 and the payload is a tar archive, the newest tar entry. |
 | **bzip2** (`.tar.bz2`) | `BZh` + block magic | bzip2 has no date field, so only a tar payload is handled: newest tar entry. Plain `.bz2` is skipped. |
+| **gzip** (`.gz`, `.tar.gz`) | `1F 8B` | Header `MTIME` (UTC) if non-zero. If it is 0 and the payload is a tar archive, the newest tar entry. |
+| **JPEG** | `FF D8 FF` | EXIF `DateTimeOriginal`, `DateTimeDigitized`, `DateTime`. Honors `OffsetTime*` tags when present, otherwise local time (or UTC with `--utc`). Zeroed/blank dates are ignored. |
+| **MP4 / MOV** | `ftyp`/`moov`/... box at offset 4 | `mvhd` modification time, else creation time |
+| **ODF** (`.odt` `.ods` `.odp`) | ZIP containing `meta.xml` | `dc:date` (last modified), else `meta:creation-date`, falling back to the ZIP rule above. A date without a zone is treated as local time. |
+| **OOXML** (`.docx` `.xlsx` `.pptx`) | ZIP containing `docProps/core.xml` | `dcterms:modified`, falling back to the ZIP rule above |
+| **PDF** | `%PDF-` in first 1 KiB | Info dictionary `/ModDate`, else `/CreationDate`, found by following `startxref` (xref tables and xref streams, including Info dicts in compressed object streams; encrypted files are read when the user password is empty). If that fails, falls back to a raw text scan where the last occurrence wins (incremental updates). Missing timezone is treated as local time. |
+| **PNG** | PNG signature | `tIME` chunk (UTC), else `eXIf` chunk (same rules as JPEG) |
+| **RPM** | lead magic `ED AB EE DB` | Main header `BUILDTIME` (what `rpm -q --qf '%{BUILDTIME}'` reports). Signatures and digests are not verified. |
 | **tar** | `ustar` at offset 257 | Newest entry mtime (zero mtimes ignored). |
+| **ZIP** | `PK` signature | Newest entry time, same as `zip -o`. DOS-only entry times are interpreted as local time. |
 
 Notes:
 - `.jar`, `.apk` and other zip-based formats work via the plain ZIP rule.

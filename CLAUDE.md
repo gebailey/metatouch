@@ -31,7 +31,7 @@ Timestamps without timezone info (EXIF without OffsetTime, DOS zip times, PDF da
 
 Handler files: `exif.go` (JPEG/EXIF, shared with PNG's `eXIf` chunk), `png.go`, `pdf.go` + `pdfinfo.go` + `pdfcrypt.go` (structured xref/Info-dict lookup, with a raw-text scan fallback; pdfcrypt decrypts empty-user-password files), `zip.go` (plain ZIP and OOXML), `archive.go` (gzip/bzip2/tar, including newest entry in compressed tars), `rpm.go`, `mp4.go`.
 
-To add a format: add a magic-byte case to `detect()`, write a handler, register it in `handlers`, add an entry to the `formats` table in `formats.go` (for `--formats`; a test enforces it matches `handlers`), add a test.
+To add a format: add a magic-byte case to `detect()`, write a handler, register it in `handlers`, add an entry to the `formats` table in `formats.go` (for `--formats`; a test enforces it matches `handlers`), add a test. Also update the format and option descriptions in the man page `metatouch.1` (hand-written roff, shipped in the source tarball but not in the release archives); lint it with `groff -man -ww -z metatouch.1`.
 
 ## Tests
 

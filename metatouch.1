@@ -1,0 +1,220 @@
+.TH METATOUCH 1 "" "metatouch" "User Commands"
+.SH NAME
+metatouch \- set file modification times from dates stored inside the files
+.SH SYNOPSIS
+.B metatouch
+[\fIoptions\fR]
+.IR file | dir
+\&...
+.SH DESCRIPTION
+.B metatouch
+sets each file's modification time (mtime) to a date read from the file's own
+metadata, like
+.BR "touch \-d" (1)
+but without having to supply the date.
+This is useful for restoring sensible timestamps on photos, documents and
+archives after they have been copied, downloaded or extracted.
+.PP
+The file type is identified by its contents (magic bytes), never by its
+extension.
+Only the modification time is changed; the access time is left alone.
+Files of an unsupported type, and files that have no usable date, are skipped
+silently.
+.PP
+Each file that is processed is reported on standard output as
+.RS
+.EX
+\fIpath\fR: set 2021-06-05 14:03:11 +0000  [jpeg: EXIF DateTimeOriginal]
+.EE
+.RE
+.PP
+using
+.B set
+(changed),
+.B would set
+(changed, with
+.BR \-\-dry\-run ),
+or
+.B unchanged
+(the mtime already matches).
+Unchanged and skipped files are only shown with
+.BR \-\-verbose .
+.SH OPTIONS
+.TP
+.BR \-n ", " \-\-dry\-run
+Print what would change, but modify nothing.
+.TP
+.BR \-v ", " \-\-verbose
+Also report files whose mtime is already correct, and files that were skipped
+because of an unsupported type or a missing date.
+.TP
+.BR \-r ", " \-\-recursive
+Recurse into directories.
+Without this option, a directory argument is an error.
+.TP
+.BR \-u ", " \-\-utc
+Treat timestamps that carry no timezone information as UTC instead of local
+time.
+This affects EXIF dates without an
+.B OffsetTime
+tag, DOS times in ZIP entries, PDF dates without an offset, and ODF dates
+without a zone.
+.TP
+.BR \-V ", " \-\-version
+Print the version and exit.
+.TP
+.B \-\-formats
+List the supported file formats and the date each one uses, then exit.
+.TP
+.BR \-h ", " \-\-help
+Show a usage summary and exit.
+.PP
+Options cannot be bundled; write
+.B "\-r \-n"
+rather than
+.BR \-rn .
+.SH SUPPORTED FORMATS
+The date used for each format, in priority order:
+.TP
+.BR bzip2 " (.tar.bz2)"
+The newest tar entry.
+bzip2 has no date field, so a plain
+.B .bz2
+file is skipped.
+.TP
+.BR gzip " (.gz, .tar.gz)"
+The header MTIME if it is non-zero; otherwise, if the payload is a tar archive,
+the newest tar entry.
+.TP
+.B JPEG
+EXIF
+.BR DateTimeOriginal ,
+.BR DateTimeDigitized ,
+then
+.BR DateTime .
+.B OffsetTime
+tags are honored when present.
+Zeroed or blank dates are ignored.
+.TP
+.BR MP4 " / " MOV
+The
+.B mvhd
+modification time, else the creation time.
+.TP
+.BR ODF " (.odt, .ods, .odp)"
+.B dc:date
+from
+.BR meta.xml ,
+else
+.BR meta:creation-date ,
+falling back to the ZIP rule.
+.TP
+.BR OOXML " (.docx, .xlsx, .pptx)"
+.B dcterms:modified
+from
+.BR docProps/core.xml ,
+falling back to the ZIP rule.
+.TP
+.B PDF
+The Info dictionary
+.BR /ModDate ,
+else
+.BR /CreationDate .
+Files encrypted with an empty user password are read.
+If the structured lookup fails, a raw text scan is used and the last occurrence
+wins.
+.TP
+.B PNG
+The
+.B tIME
+chunk (UTC), else the
+.B eXIf
+chunk.
+.TP
+.B RPM
+The header
+.B BUILDTIME
+(as reported by
+.BR "rpm \-q \-\-qf '%{BUILDTIME}'" ).
+Signatures and digests are not verified.
+.TP
+.B tar
+The newest entry mtime (zero mtimes are ignored).
+.TP
+.B ZIP
+The newest entry time, as
+.B "zip \-o"
+would use.
+Zip-based formats such as
+.B .jar
+and
+.B .apk
+are handled the same way.
+.SH EXIT STATUS
+.TP
+.B 0
+All files were processed, skipped, or already correct.
+.TP
+.B 1
+At least one file could not be read or updated.
+Unsupported files and files without a usable date do not cause a failure.
+.SH EXAMPLES
+Preview what would change under a directory:
+.PP
+.RS
+.EX
+metatouch \-n \-r ~/Pictures
+.EE
+.RE
+.PP
+Fix the timestamps of photos and documents:
+.PP
+.RS
+.EX
+metatouch \-r ~/Pictures ~/Documents
+.EE
+.RE
+.PP
+Treat naive timestamps as UTC:
+.PP
+.RS
+.EX
+metatouch \-\-utc report.pdf backup.zip
+.EE
+.RE
+.SH LIMITATIONS
+.IP \(bu 2
+Compressed tar archives are read by decompressing the stream, up to a 4\ GiB
+cap, and only when the gzip MTIME is unset.
+.B .xz
+and
+.B .zst
+are not supported.
+.IP \(bu 2
+Tar and ZIP entry times include directory entries.
+.IP \(bu 2
+PDF: files that need a password, stream filters other than FlateDecode, and
+files that only have XMP metadata are not handled by the structured lookup.
+The raw text fallback searches only the first and last 1\ MiB of the file.
+.IP \(bu 2
+EXIF is read only from JPEG and PNG containers; TIFF, HEIC, WebP and RAW files
+are not supported.
+.IP \(bu 2
+Dates without timezone information are assumed to be in local time unless
+.B \-\-utc
+is given.
+.IP \(bu 2
+MP4/MOV
+.B mvhd
+values that look like Unix-epoch rather than 1904-epoch times are skipped.
+.SH SEE ALSO
+.BR touch (1),
+.BR exiftool (1),
+.BR zip (1),
+.BR rpm (8)
+.SH AUTHOR
+Greg Bailey
+.SH REPORTING BUGS
+Source code and issue tracker:
+.UR https://github.com/gebailey/metatouch
+.UE
