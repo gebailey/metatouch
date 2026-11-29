@@ -47,6 +47,7 @@ cause a failure.
 | Type | Detected by | Date used (in priority order) |
 |------|-------------|-------------------------------|
 | **bzip2** (`.tar.bz2`) | `BZh` + block magic | bzip2 has no date field, so only a tar payload is handled: newest tar entry. Plain `.bz2` is skipped. |
+| **DEB** | `!<arch>` + `debian-binary` member | Newest `ar` member mtime, which `dpkg-deb` sets to the build time (honors `SOURCE_DATE_EPOCH`). The xz/zstd members are not decompressed. |
 | **gzip** (`.gz`, `.tar.gz`) | `1F 8B` | Header `MTIME` (UTC) if non-zero. If it is 0 and the payload is a tar archive, the newest tar entry. |
 | **JPEG** | `FF D8 FF` | EXIF `DateTimeOriginal`, `DateTimeDigitized`, `DateTime`. Honors `OffsetTime*` tags when present, otherwise local time (or UTC with `--utc`). Zeroed/blank dates are ignored. |
 | **MP4 / MOV** | `ftyp`/`moov`/... box at offset 4 | `mvhd` modification time, else creation time |

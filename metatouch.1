@@ -82,6 +82,15 @@ bzip2 has no date field, so a plain
 .B .bz2
 file is skipped.
 .TP
+.B DEB
+The newest
+.BR ar (1)
+member mtime of a
+.B .deb
+package, which
+.BR dpkg\-deb (1)
+sets to the build time. The compressed members are not read.
+.TP
 .BR gzip " (.gz, .tar.gz)"
 The header MTIME if it is non-zero; otherwise, if the payload is a tar archive,
 the newest tar entry.

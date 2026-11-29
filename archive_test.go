@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"fmt"
 	"os"
 	"os/exec"
 	"testing"
@@ -71,4 +72,23 @@ func TestTarBzip2(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(t, tmpFile(t, "a.tar.bz2", out), want)
+}
+
+func makeDeb(mtimes ...time.Time) []byte {
+	var buf bytes.Buffer
+	buf.WriteString("!<arch>\n")
+	for i, m := range mtimes {
+		name := []string{"debian-binary", "control.tar.xz", "data.tar.xz"}[i%3]
+		body := []byte("2.0\n")[:3+i%2] // odd and even sizes exercise padding
+		fmt.Fprintf(&buf, "%-16s%-12d%-6d%-6d%-8s%-10d`\n", name, m.Unix(), 0, 0, "100644", len(body))
+		buf.Write(body)
+		if len(body)%2 == 1 {
+			buf.WriteByte('\n')
+		}
+	}
+	return buf.Bytes()
+}
+
+func TestDeb(t *testing.T) {
+	check(t, tmpFile(t, "a.deb", makeDeb(want.Add(-time.Hour), want, want.Add(-time.Minute))), want)
 }

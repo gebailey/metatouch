@@ -35,6 +35,7 @@ var handlers = map[string]handler{
 	"pdf":   pdfDate,
 	"zip":   zipDate,
 	"rpm":   rpmDate,
+	"deb":   debDate,
 	"mp4":   mp4Date,
 	"gzip":  gzipDate,
 	"bzip2": bzip2Date,
@@ -56,6 +57,8 @@ func detect(head []byte) string {
 		return "ole"
 	case has(0, "\xed\xab\xee\xdb"):
 		return "rpm"
+	case has(0, "!<arch>\ndebian-binary"):
+		return "deb"
 	case has(0, "PK\x03\x04"), has(0, "PK\x05\x06"):
 		return "zip"
 	case has(0, "\x1f\x8b"):
