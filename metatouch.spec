@@ -1,5 +1,5 @@
 Name:           metatouch
-Version:        0.1.3
+Version:        0.1.4
 Release:        1%{?dist}
 Summary:        Set file modification times from dates stored inside the files
 
@@ -39,5 +39,8 @@ go test ./...
 %{_mandir}/man1/%{name}.1*
 
 %changelog
+* Sat Nov 28 2026 Greg Bailey <gbailey@lxpro.com> - 0.1.4-1
+- Version 0.1.4
+
 * Sat Nov 28 2026 Greg Bailey <gbailey@lxpro.com> - 0.1.3-1
 - Initial package
