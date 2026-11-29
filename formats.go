@@ -21,6 +21,7 @@ var formats = []formatInfo{
 	{"zip", "ZIP, OOXML, ODF, jar, apk", "newest entry; OOXML dcterms:modified; ODF dc:date"},
 	{"rpm", "RPM", "build time (header BUILDTIME)"},
 	{"deb", "DEB", "build time (ar member mtime)"},
+	{"iso", "ISO 9660", "volume modification date, else creation date"},
 	{"mp4", "MP4 / MOV", "mvhd modification/creation time"},
 	{"gzip", "gzip, tar.gz", "header MTIME, else newest tar entry"},
 	{"bzip2", "tar.bz2", "newest tar entry"},

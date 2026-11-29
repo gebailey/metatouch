@@ -95,6 +95,11 @@ sets to the build time. The compressed members are not read.
 The header MTIME if it is non-zero; otherwise, if the payload is a tar archive,
 the newest tar entry.
 .TP
+.BR "ISO 9660" " (.iso)"
+The Primary Volume Descriptor modification date, else its creation date,
+with the recorded zone offset.
+The expiration and effective dates are ignored.
+.TP
 .B JPEG
 EXIF
 .BR DateTimeOriginal ,

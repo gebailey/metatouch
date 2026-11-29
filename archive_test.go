@@ -92,3 +92,36 @@ func makeDeb(mtimes ...time.Time) []byte {
 func TestDeb(t *testing.T) {
 	check(t, tmpFile(t, "a.deb", makeDeb(want.Add(-time.Hour), want, want.Add(-time.Minute))), want)
 }
+
+func makeISO(vdType byte, mod, create string, tz int8) []byte {
+	b := make([]byte, 17*isoSectorSize)
+	pvd := b[16*isoSectorSize:]
+	pvd[0] = vdType
+	copy(pvd[1:], "CD001\x01")
+	put := func(off int, s string) {
+		copy(pvd[off:], s)
+		pvd[off+16] = byte(tz)
+	}
+	put(813, create)
+	put(830, mod)
+	return b
+}
+
+func TestISO(t *testing.T) {
+	// Modification date preferred; zone +02:00 (8 quarter-hours).
+	w := time.Date(2025, 9, 29, 13, 10, 16, 0, time.FixedZone("", 2*3600))
+	check(t, tmpFile(t, "a.iso", makeISO(1, "2025092913101663", "2020010100000000", 8)), w)
+	// Unset modification date falls back to creation.
+	w = time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+	check(t, tmpFile(t, "b.iso", makeISO(1, "0000000000000000", "2020010100000000", 0)), w)
+}
+
+func TestISONoDate(t *testing.T) {
+	p := tmpFile(t, "c.iso", makeISO(1, "0000000000000000", "0000000000000000", 0))
+	f, _ := os.Open(p)
+	defer f.Close()
+	st, _ := f.Stat()
+	if _, _, err := isoDate(f, st.Size()); err != errNoDate {
+		t.Errorf("got %v, want errNoDate", err)
+	}
+}

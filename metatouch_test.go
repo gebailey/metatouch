@@ -32,7 +32,7 @@ func check(t *testing.T, path string, want time.Time) {
 	head := make([]byte, 1024)
 	n, _ := f.Read(head)
 	f.Seek(0, 0)
-	kind := detect(head[:n])
+	kind := detectFile(f, head[:n])
 	if kind == "" {
 		t.Fatal("type not detected")
 	}

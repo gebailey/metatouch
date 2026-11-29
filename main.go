@@ -36,6 +36,7 @@ var handlers = map[string]handler{
 	"zip":   zipDate,
 	"rpm":   rpmDate,
 	"deb":   debDate,
+	"iso":   isoDate,
 	"mp4":   mp4Date,
 	"gzip":  gzipDate,
 	"bzip2": bzip2Date,
@@ -79,6 +80,18 @@ func detect(head []byte) string {
 	return ""
 }
 
+// detectFile is detect plus the checks that need to look beyond the first
+// 1024 bytes of f (currently ISO 9660, whose magic is at offset 32769).
+func detectFile(f *os.File, head []byte) string {
+	if kind := detect(head); kind != "" {
+		return kind
+	}
+	if isIso(f) {
+		return "iso"
+	}
+	return ""
+}
+
 // process updates one file. changed reports whether the mtime differs from
 // (or, in dry-run mode, would differ from) the metadata date.
 func process(path string, o *options) (msg string, changed bool, err error) {
@@ -99,7 +112,7 @@ func process(path string, o *options) (msg string, changed bool, err error) {
 	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
 		return "", false, err
 	}
-	kind := detect(head[:n])
+	kind := detectFile(f, head[:n])
 	if kind == "" {
 		return "", false, errUnsupported
 	}
