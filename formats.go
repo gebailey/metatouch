@@ -26,6 +26,7 @@ var formats = []formatInfo{
 	{"gzip", "gzip, tar.gz", "header MTIME, else newest tar entry"},
 	{"bzip2", "tar.bz2", "newest tar entry"},
 	{"ole", "DOC, XLS, PPT (OLE2)", "SummaryInformation last saved, else created"},
+	{"pe", "EXE, DLL (PE)", "Authenticode countersignature time, else COFF link time"},
 	{"tar", "tar", "newest entry"},
 }
 

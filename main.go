@@ -42,6 +42,7 @@ var handlers = map[string]handler{
 	"bzip2": bzip2Date,
 	"tar":   tarDate,
 	"ole":   oleDate,
+	"pe":    peDate,
 }
 
 // detect identifies the file type from its first bytes.
@@ -56,6 +57,8 @@ func detect(head []byte) string {
 		return "png"
 	case has(0, "\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"):
 		return "ole"
+	case has(0, "MZ"):
+		return "pe"
 	case has(0, "\xed\xab\xee\xdb"):
 		return "rpm"
 	case has(0, "!<arch>\ndebian-binary"):

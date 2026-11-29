@@ -55,6 +55,7 @@ cause a failure.
 | **ODF** (`.odt` `.ods` `.odp`) | ZIP containing `meta.xml` | `dc:date` (last modified), else `meta:creation-date`, falling back to the ZIP rule above. A date without a zone is treated as local time. |
 | **OLE2** (`.doc` `.xls` `.ppt`) | `D0 CF 11 E0 A1 B1 1A E1` | `SummaryInformation` last-saved time, else creation time (UTC). |
 | **OOXML** (`.docx` `.xlsx` `.pptx`) | ZIP containing `docProps/core.xml` | `dcterms:modified`, falling back to the ZIP rule above |
+| **PE** (`.exe` `.dll` `.sys`, incl. installers such as InstallShield, NSIS, Inno Setup, MSI bootstrappers) | `MZ` + `PE` header | Authenticode countersignature time (legacy counter-signature or RFC 3161, including nested dual signatures), else the COFF link time. The link time is ignored when it is 0, in the future, or a reproducible-build hash (`/Brepro`). Signatures are not verified. The installer payload is not inspected. |
 | **PDF** | `%PDF-` in first 1 KiB | Info dictionary `/ModDate`, else `/CreationDate`, found by following `startxref` (xref tables and xref streams, including Info dicts in compressed object streams; encrypted files are read when the user password is empty). If that fails, falls back to a raw text scan where the last occurrence wins (incremental updates). Missing timezone is treated as local time. |
 | **PNG** | PNG signature | `tIME` chunk (UTC), else `eXIf` chunk (same rules as JPEG) |
 | **RPM** | lead magic `ED AB EE DB` | Main header `BUILDTIME` (what `rpm -q --qf '%{BUILDTIME}'` reports). Signatures and digests are not verified. |

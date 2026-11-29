@@ -134,6 +134,13 @@ from
 .BR docProps/core.xml ,
 falling back to the ZIP rule.
 .TP
+.BR PE " (.exe, .dll, .sys)"
+The Authenticode countersignature time (legacy counter-signature or RFC 3161
+timestamp, including nested signatures), else the COFF link time.
+The link time is ignored when it is zero, in the future, or a
+reproducible-build hash.
+Signatures are not verified, and installer payloads are not inspected.
+.TP
 .B PDF
 The Info dictionary
 .BR /ModDate ,
