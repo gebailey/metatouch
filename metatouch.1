@@ -57,8 +57,8 @@ Treat timestamps that carry no timezone information as UTC instead of local
 time.
 This affects EXIF dates without an
 .B OffsetTime
-tag, DOS times in ZIP entries, PDF dates without an offset, and ODF dates
-without a zone.
+tag, DOS times in ZIP entries (except in ODF files, where they are always
+UTC), PDF dates without an offset, and ODF dates without a zone.
 .TP
 .BR \-V ", " \-\-version
 Print the version and exit.
@@ -120,8 +120,11 @@ modification time, else the creation time.
 from
 .BR meta.xml ,
 else
-.BR meta:creation-date ,
-falling back to the ZIP rule.
+.BR meta:creation-date .
+Without a readable
+.B meta.xml
+(for example, a password-protected document), the newest entry time is used,
+with DOS-only entry times read as UTC, since LibreOffice writes them in UTC.
 .TP
 .BR "OLE2" " (.doc, .xls, .ppt)"
 The

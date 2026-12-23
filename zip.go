@@ -2,6 +2,7 @@ package main
 
 import (
 	"archive/zip"
+	"bytes"
 	"encoding/binary"
 	"io"
 	"os"
@@ -28,7 +29,9 @@ func hasExtTime(extra []byte) bool {
 	return false
 }
 
-func entryTime(zf *zip.File) (time.Time, bool) {
+// entryTime returns an entry's modification time. DOS-only times carry no
+// zone and are read in loc.
+func entryTime(zf *zip.File, loc *time.Location) (time.Time, bool) {
 	m := zf.Modified
 	if m.Year() < 1980 {
 		return time.Time{}, false
@@ -36,8 +39,8 @@ func entryTime(zf *zip.File) (time.Time, bool) {
 	if hasExtTime(zf.Extra) {
 		return m, true
 	}
-	// DOS time is wall-clock local time; Go labels it UTC.
-	return time.Date(m.Year(), m.Month(), m.Day(), m.Hour(), m.Minute(), m.Second(), 0, naiveLoc), true
+	// DOS time has no zone; Go labels it UTC.
+	return time.Date(m.Year(), m.Month(), m.Day(), m.Hour(), m.Minute(), m.Second(), 0, loc), true
 }
 
 // odfDateRe matches the ODF last-modified date (<dc:date>), which is the
@@ -57,6 +60,12 @@ func parseXMLDate(s string) (time.Time, bool) {
 		return t, true
 	}
 	return time.Time{}, false
+}
+
+// isODF reports whether the zip is an OpenDocument package, identified by its
+// mimetype member.
+func isODF(zr *zip.Reader) bool {
+	return bytes.HasPrefix(zipMember(zr, "mimetype"), []byte("application/vnd.oasis.opendocument."))
 }
 
 func zipMember(zr *zip.Reader, name string) []byte {
@@ -101,14 +110,23 @@ func zipDate(f *os.File, size int64) (time.Time, string, error) {
 			}
 		}
 	}
+	// DOS entry times are local wall-clock time by convention, but
+	// LibreOffice writes them in UTC (with no extended-timestamp field to say
+	// so). This matters for ODF files without a readable meta.xml, such as
+	// password-protected documents, whose meta.xml is inside the encrypted
+	// package.
+	loc, desc := naiveLoc, "newest entry"
+	if isODF(zr) {
+		loc, desc = time.UTC, "newest entry, ODF (UTC)"
+	}
 	var best time.Time
 	for _, zf := range zr.File {
-		if t, ok := entryTime(zf); ok && t.After(best) {
+		if t, ok := entryTime(zf, loc); ok && t.After(best) {
 			best = t
 		}
 	}
 	if best.IsZero() {
 		return time.Time{}, "", errNoDate
 	}
-	return best, "newest entry", nil
+	return best, desc, nil
 }

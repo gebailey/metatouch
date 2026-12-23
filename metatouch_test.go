@@ -181,6 +181,42 @@ func TestODF(t *testing.T) {
 	}
 }
 
+// dosOnlyZip builds a zip whose entries carry only a DOS time (no extended
+// timestamp field), with wall-clock fields taken from ts.
+func dosOnlyZip(ts time.Time, members map[string]string) []byte {
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for name, body := range members {
+		w, _ := zw.CreateHeader(&zip.FileHeader{
+			Name:         name,
+			ModifiedDate: uint16((ts.Year()-1980)<<9 | int(ts.Month())<<5 | ts.Day()),
+			ModifiedTime: uint16(ts.Hour()<<11 | ts.Minute()<<5 | ts.Second()/2),
+		})
+		w.Write([]byte(body))
+	}
+	zw.Close()
+	return buf.Bytes()
+}
+
+// LibreOffice writes DOS entry times in UTC. They matter when meta.xml is
+// unreadable, as in password-protected ODF files.
+func TestODFEncryptedEntryTimesUTC(t *testing.T) {
+	defer func(l *time.Location) { naiveLoc = l }(naiveLoc)
+	naiveLoc = time.FixedZone("MST", -7*3600)
+	want := want.Truncate(2 * time.Second) // DOS time resolution
+
+	odf := dosOnlyZip(want, map[string]string{
+		"mimetype":              "application/vnd.oasis.opendocument.text",
+		"encrypted-package":     "x",
+		"META-INF/manifest.xml": "<manifest:manifest/>",
+	})
+	check(t, tmpFile(t, "a.odt", odf), want)
+
+	// A plain zip keeps the local-time interpretation.
+	plain := dosOnlyZip(want, map[string]string{"a.txt": "x"})
+	check(t, tmpFile(t, "a.zip", plain), want.Add(7*time.Hour))
+}
+
 func TestProcessSetsMtime(t *testing.T) {
 	p := tmpFile(t, "a.pdf", []byte("%PDF-1.4\n<</ModDate(D:20200506070809Z)>>"))
 	if _, changed, err := process(p, &options{dryRun: true}); err != nil || !changed {

@@ -52,7 +52,7 @@ cause a failure.
 | **ISO 9660** (`.iso`) | `CD001` at offset 32769 | Primary Volume Descriptor modification date, else creation date (zone offset honored). The expiration and effective dates are ignored; they are policy dates, not build times. |
 | **JPEG** | `FF D8 FF` | EXIF `DateTimeOriginal`, `DateTimeDigitized`, `DateTime`. Honors `OffsetTime*` tags when present, otherwise local time (or UTC with `--utc`). Zeroed/blank dates are ignored. |
 | **MP4 / MOV** | `ftyp`/`moov`/... box at offset 4 | `mvhd` modification time, else creation time |
-| **ODF** (`.odt` `.ods` `.odp`) | ZIP containing `meta.xml` | `dc:date` (last modified), else `meta:creation-date`, falling back to the ZIP rule above. A date without a zone is treated as local time. |
+| **ODF** (`.odt` `.ods` `.odp`) | ZIP containing `meta.xml` | `dc:date` (last modified), else `meta:creation-date`. A date without a zone is treated as local time. Without a readable `meta.xml` (e.g. password-protected files) it falls back to the newest entry time, with DOS-only entry times read as UTC because LibreOffice writes them in UTC. |
 | **OLE2** (`.doc` `.xls` `.ppt`) | `D0 CF 11 E0 A1 B1 1A E1` | `SummaryInformation` last-saved time, else creation time (UTC). |
 | **OOXML** (`.docx` `.xlsx` `.pptx`) | ZIP containing `docProps/core.xml` | `dcterms:modified`, falling back to the ZIP rule above |
 | **PE** (`.exe` `.dll` `.sys`, incl. installers such as InstallShield, NSIS, Inno Setup, MSI bootstrappers) | `MZ` + `PE` header | Authenticode countersignature time (legacy counter-signature or RFC 3161, including nested dual signatures), else the COFF link time. The link time is ignored when it is 0, in the future, or a reproducible-build hash (`/Brepro`). Signatures are not verified. The installer payload is not inspected. |
@@ -77,6 +77,9 @@ Notes:
 - EXIF: only JPEG and PNG containers. TIFF, HEIC, WebP and RAW are not yet supported.
 - EXIF dates without `OffsetTime` have no timezone, so local time is assumed.
   Use `--utc` to change that.
+- ODF files without a readable `meta.xml` assume DOS entry times are UTC, as
+  LibreOffice writes them. ODF files from writers that use local time (and
+  have no `meta.xml`) will be off by the UTC offset. `--utc` has no effect here.
 - MP4/MOV `mvhd` values that look like Unix-epoch rather than 1904-epoch are skipped.
 
 ## Build and test
