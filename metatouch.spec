@@ -1,5 +1,5 @@
 Name:           metatouch
-Version:        0.1.4
+Version:        0.1.5
 Release:        1%{?dist}
 Summary:        Set file modification times from dates stored inside the files
 
@@ -39,6 +39,11 @@ go test ./...
 %{_mandir}/man1/%{name}.1*
 
 %changelog
+* Wed Dec 23 2026 Greg Bailey <gbailey@lxpro.com> - 0.1.5-1
+- Version 0.1.5
+- Treat DOS zip entry times in ODF files as UTC (password-protected
+  LibreOffice documents were set 7 hours ahead in UTC-7)
+
 * Sat Nov 28 2026 Greg Bailey <gbailey@lxpro.com> - 0.1.4-1
 - Version 0.1.4
 
